@@ -1,7 +1,7 @@
 """Native Linux driver for Rohde & Schwarz NRP-Z USB power sensors.
 
 No VISA, no vendor DLLs -- talks the sensor's USB protocol directly via libusb.
-The protocol was reverse-engineered from R&S nrp.dll and verified against an
+The protocol was reverse-engineered from R&S libraries and verified against an
 NRP-Z11 (readings checked against a reference source).
 
 The sensor is a vendor-specific USB device (0aad:000c) with two 16-byte bulk

@@ -271,6 +271,10 @@ readings. Do it with the input terminated/quiet. A sensor reset (`*RST`) does
 `zero()` raises on `0x04` (CALZERO — too much power at the input to zero).
 Wrap calls in `try/except NrpError` for robust scripts.
 
+In the vendor implementation, record payloads and device error reporting are handled independently: nonzero device-status codes are queued as errors without preventing the accompanying payload from being decoded. Decoded results are placed into internal typed queues for later consumption, decoupling USB reception from result retrieval. The package follows the same separation where practical. Nonfatal errors are reported as warnings on `stderr` and do not invalidate measurements.
+
+To suppress all standard error output during monitoring, run `nrpz monitor 2>/dev/null`.
+
 ## Troubleshooting
 
 | Symptom | Fix |
