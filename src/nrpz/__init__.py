@@ -32,6 +32,7 @@ decoded.
 """
 
 import argparse
+from collections import deque
 import math
 import sys
 import time
@@ -208,6 +209,10 @@ class NrpZ:
         frequency: the sensor applies its stored cal-factor at this frequency,
         so pass the actual carrier frequency for a calibrated reading. `count`
         is the averaging factor; integration time = 2 * aperture * count."""
+        self._configure_power(freq_hz, count, offset_dB, "REPeat", check_freq)
+        return self._acquire_power(timeout)
+
+    def _configure_power(self, freq_hz, count, offset_dB, tcontrol, check_freq=True):
         if check_freq:
             lo, hi = self.freq_limits()
             if not (lo <= freq_hz <= hi):
@@ -221,14 +226,16 @@ class NrpZ:
             f"SENSe:FREQuency {freq_hz:g}",
             "SENSe:AVERage:COUNt:AUTO OFF",
             f"SENSe:AVERage:COUNt {count}",
-            "SENSe:AVERage:TCONtrol REPeat",  # single-shot: clear+refill the
-            "SENSe:AVERage:STATe ON",  # filter, so integration = count windows
+            f"SENSe:AVERage:TCONtrol {tcontrol}",
+            "SENSe:AVERage:STATe ON",
             f"SENSe:CORRection:OFFSet {offset_dB:g}",
             f"SENSe:CORRection:OFFSet:STATe ON",
             "INITiate:CONTinuous OFF",
             "TRIGger:SOURce IMMediate",
         ):
             self.write(c)
+
+    def _acquire_power(self, timeout=8000):
         # INIT: ack is 'Z'+'R'; the result is pushed afterwards as an 'E' record.
         self.dev.write(EP_OUT, b"INITiate:IMMediate\n", timeout=2000)
 
@@ -265,6 +272,8 @@ usage:
   nrpz power <freq_hz> [--zero]
                               average-power measurement at <freq_hz> Hz;
                               --zero runs a zero calibration first
+  nrpz monitor <freq_hz> [--rate HZ] [--window N]
+                              continuously monitor power; update HZ times/second
   nrpz test                   run the sensor self-test
   nrpz '<SCPI>'               send raw SCPI; queries (with ?) print the reply
   nrpz -h | --help            show this help
@@ -272,6 +281,7 @@ usage:
 examples:
   nrpz
   nrpz power 2.4e9 --zero
+  nrpz monitor 2.4e9 --rate 2
   nrpz 'SENS:FREQ?'
 """
 
@@ -293,17 +303,25 @@ def _argument_parser():
     power.add_argument("--offset", "-o", type=float, default=0, help="external offset in dB")
     power.add_argument("--zero", action="store_true", help="run zero calibration first")
 
+    monitor = commands.add_parser("monitor", help="continuously monitor average power")
+    monitor.add_argument("freq_hz", type=float, nargs="?", default=1e9, help="frequency in Hz")
+    monitor.add_argument("--rate", "-r", type=float, default=1.0, metavar="HZ",
+                         help="monitoring updates per second (default: 1)")
+    monitor.add_argument("--window", "-w", type=int, default=1, metavar="N",
+                         help="smooth over the last N readings (default: 1)")
+    monitor.add_argument("--offset", "-o", type=float, default=0, help="external offset in dB")
+    monitor.add_argument("--zero", action="store_true", help="run zero calibration first")
+
     raw = commands.add_parser("raw", help=argparse.SUPPRESS)
     raw.add_argument("scpi", nargs="+", metavar="SCPI")
     return parser
-
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
     if args and args[0] == "help":
         args[0] = "--help"
 
-    commands = {"id", "idn", "test", "selftest", "power", "meas", "measure", "raw"}
+    commands = {"id", "idn", "test", "selftest", "power", "meas", "measure", "monitor", "raw"}
     if args and args[0] not in commands and args[0] not in ("-h", "--help"):
         args.insert(0, "raw")
 
@@ -326,7 +344,41 @@ def main(argv=None):
                         print(f"warning: {e}", file=sys.stderr)
                 w = s.measure_power(parsed.freq_hz, offset_dB=parsed.offset)
                 hw, uw = humanize(w)
-                print(f"{hw:.3f} {uw}W    {dbm(w):.2f} dBm")
+                print(f"{hw: 8.3f} {uw:1}W    {dbm(w): 7.2f} dBm")
+            elif parsed.command == "monitor":
+                if parsed.rate <= 0:
+                    raise NrpError("monitoring rate must be greater than zero")
+                if parsed.window <= 0:
+                    raise NrpError("smoothing window must be greater than zero")
+                if parsed.zero:
+                    try:
+                        s.zero()
+                    except NrpError as e:
+                        print(f"warning: {e}", file=sys.stderr)
+                interval = 1.0 / parsed.rate
+                readings = deque(maxlen=20)
+                s._configure_power(
+                    parsed.freq_hz, parsed.window, parsed.offset, "MOVing"
+                )
+                rendered_lines = 0
+                try:
+                    while True:
+                        started = time.monotonic()
+                        w = s._acquire_power()
+                        hw, uw = humanize(w)
+                        readings.append(
+                            f"{hw: 8.3f} {uw:1}W    {dbm(w): 7.2f} dBm"
+                        )
+                        if rendered_lines > 1:
+                            print(f"\033[{rendered_lines - 1}F", end="")
+                        for index, reading in enumerate(readings):
+                            end = "\n" if index + 1 < len(readings) else ""
+                            print(f"\r\033[2K{reading}", end=end)
+                        rendered_lines = len(readings)
+                        sys.stdout.flush()
+                        time.sleep(max(0.0, interval - (time.monotonic() - started)))
+                except KeyboardInterrupt:
+                    print()
             else:  # raw SCPI passthrough
                 for c in parsed.scpi:
                     if "?" in c:
