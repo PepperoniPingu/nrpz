@@ -1,4 +1,5 @@
 import struct
+from typing import List
 
 from nrpz.enums import (
     NrpRtype,
@@ -101,7 +102,7 @@ def decode_record(record: bytes) -> NrpRecord:
     )
 
 
-def decode_message(records: list[bytes]):
+def decode_message(records: List[bytes]):
     """Parse a list of 16-byte response records into (status, text, floats).
 
     Pure function (no I/O) so the framing logic is unit-testable without

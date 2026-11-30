@@ -23,7 +23,7 @@ classifiers = [
 dependencies = ["pyusb>=1.2"]
 
 [project.scripts]
-nrpz = "nrpz:main"
+nrpz = "nrpz.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/PepperoniPingu/nrpz"
@@ -32,6 +32,9 @@ Issues = "https://github.com/PepperoniPingu/nrpz/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/nrpz"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "tests", "59-nrpz.rules", "tox.toml"]
 
 [tool.hatch.version]
 source = "vcs"

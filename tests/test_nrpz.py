@@ -7,8 +7,9 @@ Run with `pytest`, or directly: `python tests/test_nrpz.py`.
 """
 
 import pytest
+from usb.core import USBError, USBTimeoutError
 
-from nrpz import NrpZ, dbm, decode_message, main
+from nrpz import PID, VID, NrpError, NrpZ, __version__, dbm, decode_message, main
 
 # Real *IDN? response: four 'T' text records (offset in bytes[4:6]) + 'R' end.
 IDN_RECORDS = [
@@ -114,8 +115,15 @@ def test_error_status_byte():
 
 
 class _FakeDev:
-    def __init__(self):
+    def __init__(self, records=()):
         self.writes = []
+        self.records = iter(records)
+
+    def read(self, endpoint, size, timeout):
+        record = next(self.records, USBTimeoutError("timeout"))
+        if isinstance(record, Exception):
+            raise record
+        return record
 
     def write(self, endpoint, data, timeout=None):
         self.writes.append((endpoint, bytes(data), timeout))
@@ -124,23 +132,88 @@ class _FakeDev:
 
 def _sensor_for_pushed_records(records):
     sensor = NrpZ.__new__(NrpZ)
-    sensor.dev = _FakeDev()
-    queue = list(records)
-    sensor.write = lambda cmd: None
-    sensor._drain = lambda: None
-    sensor._rec = lambda timeout_ms: queue.pop(0)
+    sensor.dev = _FakeDev(records)
     return sensor
 
 
-def test_measure_power_accepts_captured_e_record_byte1_09():
+def test_measure_power_accepts_captured_e_record_byte1_09(capsys):
     sensor = _sensor_for_pushed_records(MEASUREMENT_RECORDS_MINUS_30_DBM)
-    w = sensor.measure_power(
-        100e6,
-        count=16,
-        timeout=2000,
-        check_freq=False,
-    )
+    sensor.write = lambda cmd: None
+    w = sensor.measure_power(100e6, count=16, timeout=2000, check_freq=False)
     assert abs(w - 7.776138204462768e-7) < 1e-15
+    assert capsys.readouterr().err == ""
+
+
+def test_query_rejects_partial_response_without_ack():
+    sensor = _sensor_for_pushed_records(IDN_RECORDS[:-1])
+    with pytest.raises(NrpError, match="acknowledgement"):
+        sensor.idn()
+
+
+def test_query_rejects_error_ack_even_with_payload():
+    sensor = _sensor_for_pushed_records([FREQ_RECORDS[0], bytes.fromhex("5289" + "00" * 14)])
+    with pytest.raises(NrpError, match="UNKNOWNCOMMAND"):
+        sensor.ask("SENS:FREQ?")
+
+
+def test_zero_rejects_missing_ack():
+    with pytest.raises(NrpError, match="acknowledgement"):
+        _sensor_for_pushed_records([]).zero()
+
+
+def test_measurement_requires_init_ack():
+    with pytest.raises(NrpError, match="before INIT acknowledgement"):
+        _sensor_for_pushed_records(MEASUREMENT_RECORDS_MINUS_30_DBM[2:])._acquire_power()
+
+
+@pytest.mark.parametrize("status", [0x02, 0x08, 0x40])
+def test_measurement_rejects_invalid_readings(status):
+    records = MEASUREMENT_RECORDS_MINUS_30_DBM.copy()
+    result = records[6]
+    records[6] = result[:1] + bytes([status]) + result[2:]
+    with pytest.raises(NrpError, match="measurement failed"):
+        _sensor_for_pushed_records(records)._acquire_power()
+
+
+def test_measurement_reports_disconnect_immediately():
+    sensor = _sensor_for_pushed_records([USBError("device disconnected")])
+    with pytest.raises(USBError, match="device disconnected"):
+        sensor._acquire_power()
+
+
+def test_query_rejects_short_record():
+    sensor = _sensor_for_pushed_records([b"R"])
+    with pytest.raises(NrpError, match="invalid USB record length"):
+        sensor.idn()
+
+
+def test_query_rejects_short_write():
+    sensor = _sensor_for_pushed_records(IDN_RECORDS)
+    sensor.dev.write = lambda endpoint, data, timeout: len(data) - 1
+    with pytest.raises(NrpError, match="incomplete USB write"):
+        sensor.idn()
+
+
+def test_cli_stops_when_requested_zero_fails(monkeypatch, capsys):
+    import nrpz.__main__ as cli
+
+    class Sensor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def zero(self):
+            raise NrpError("zero failed")
+
+    monkeypatch.setattr(cli, "NrpZ", Sensor)
+    assert cli.main(["power", "--zero"]) == 1
+    assert capsys.readouterr().err == "error: zero failed\n"
+
+
+def test_public_usb_ids():
+    assert (VID, PID) == (0x0AAD, 0x000C)
 
 
 def test_measurement_fixture_contains_normal_init_ack():
@@ -157,6 +230,11 @@ def test_help_no_device():
     assert main(["-h"]) == 0
     assert main(["--help"]) == 0
     assert main(["help"]) == 0
+
+
+def test_version_no_device(capsys):
+    assert main(["--version"]) == 0
+    assert capsys.readouterr().out == f"nrpz {__version__}\n"
 
 
 def test_dbm():
@@ -197,8 +275,4 @@ def test_record_requires_exactly_16_bytes(size):
         decode_record(bytes(size))
 
 if __name__ == "__main__":
-    for name, fn in sorted(globals().items()):
-        if name.startswith("test_") and callable(fn):
-            fn()
-            print(f"ok  {name}")
-    print("all tests passed")
+    raise SystemExit(pytest.main([__file__]))

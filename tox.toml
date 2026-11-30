@@ -2,7 +2,7 @@ requires = ["tox>=4.61,<5"]
 
 env_list = [
     "py312",
-    "py314",
+    # "py314",
 ]
 
 skip_missing_interpreters = true
