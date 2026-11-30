@@ -85,13 +85,20 @@ Invoke as `nrpz <command>` (console script), or `python -m nrpz <command>`.
 | Command | Description |
 |---|---|
 | `nrpz` / `nrpz idn` | Print `*IDN?` — manufacturer, model, serial, firmware. |
-| `nrpz power <freq_hz> [--zero]` | Average-power measurement at the given frequency (Hz). `--zero` runs a zero calibration first (input must be quiet). |
+| `nrpz power <freq_hz> [--zero]` | Average-power measurement at the given frequency (Hz). `--zero` requires a successful zero calibration before measuring (input must be quiet). |
+| `nrpz monitor [freq_hz] [--rate HZ] [--window N] [--offset DB] [--zero]` | Continuously display average power in watts and dBm. Press Ctrl+C to stop. |
 | `nrpz test` | Run the sensor self-test (memory, voltages, temperature, cal checksum). |
 | `nrpz '<SCPI>'` | Raw SCPI passthrough. Queries (containing `?`) print the reply; plain commands are just sent. Quote to protect from the shell. |
 | `nrpz -h` / `nrpz --help` | Show usage help (works without a sensor connected). |
+| `nrpz --version` | Show the installed package version. |
 
 Frequency is in **Hz** (`1e9` = 1 GHz, `100e6` = 100 MHz) and must be inside the
 sensor's calibrated range or it is rejected.
+
+`monitor` defaults to 1 GHz and targets one update per second. Use `--rate`
+to set the target update rate and `--window` to set how many readings the
+sensor averages (default: 1). `--offset` applies a correction in dB (default:
+0), and `--zero` requires a successful zero calibration before monitoring.
 
 Examples:
 
@@ -101,6 +108,8 @@ ROHDE&SCHWARZ,NRP-Z11,101699,04.16
 
 $ nrpz power 1e9 --zero
 1.834959e-06 W   (-27.36 dBm)  @ 1e+09 Hz
+
+$ nrpz monitor 2.4e9 --rate 2 --window 4
 
 $ nrpz 'SYSTEM:INFO?'
 Manufacturer:Rohde & Schwarz
@@ -151,7 +160,7 @@ matching sensor is found.
 | Method | Description |
 |---|---|
 | `write(cmd)` | Send a command and consume its ack. Raises `NrpError` on a non-zero device status. |
-| `ask(cmd, idle_ms=1500, max_ms=15000)` | Send a query and return the reply — a `str` for text queries, a `float` for numeric ones. `idle_ms` is the inactivity timeout (raise `max_ms` for very slow operations). |
+| `ask(cmd, idle_ms=1500, max_ms=15000)` | Send a query and return text or a number. Raises `NrpError` if the device rejects the query or its acknowledgement is missing. `idle_ms` is the inactivity timeout and `max_ms` caps the response wait. |
 
 ### Module-level helpers
 
@@ -261,6 +270,10 @@ readings. Do it with the input terminated/quiet. A sensor reset (`*RST`) does
 
 `zero()` raises on `0x04` (CALZERO — too much power at the input to zero).
 Wrap calls in `try/except NrpError` for robust scripts.
+
+In the vendor implementation, record payloads and device error reporting are handled independently: nonzero device-status codes are queued as errors without preventing the accompanying payload from being decoded. Decoded results are placed into internal typed queues for later consumption, decoupling USB reception from result retrieval. The package follows the same separation where practical. Nonfatal errors are reported as warnings on `stderr` and do not invalidate measurements.
+
+To suppress all standard error output during monitoring, run `nrpz monitor 2>/dev/null`.
 
 ## Troubleshooting
 
