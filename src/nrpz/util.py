@@ -13,22 +13,22 @@ def humanize(x: float) -> Tuple[float, str]:
     """
     magnitude = abs(x)
     if magnitude < 1e-9:
-        return x * 1e12, 'p'
+        return x * 1e12, "p"
     if magnitude < 1e-6:
-        return x * 1e9, 'n'
+        return x * 1e9, "n"
     if magnitude < 1e-3:
-        return x * 1e6, 'µ'
+        return x * 1e6, "µ"
     if magnitude < 1e0:
-        return x * 1e3, 'm'
+        return x * 1e3, "m"
     if magnitude < 1e3:
-        return x, ''
+        return x, ""
     if magnitude < 1e6:
-        return x * 1e-3, 'K'
+        return x * 1e-3, "K"
     if magnitude < 1e9:
-        return x * 1e-6, 'M'
+        return x * 1e-6, "M"
     if magnitude < 1e12:
-        return x * 1e-9, 'G'
+        return x * 1e-9, "G"
     if magnitude < 1e15:
-        return x * 1e-12, 'T'
+        return x * 1e-12, "T"
 
-    return x * 1e-15, 'E'
+    return x * 1e-15, "E"

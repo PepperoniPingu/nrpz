@@ -16,6 +16,7 @@ EP_OUT, EP_IN = 0x01, 0x82
 class NrpError(Exception):
     pass
 
+
 class NrpZ:
     def __init__(self, serial=None):
         match = (lambda d: usb.util.get_string(d, d.iSerialNumber) == serial) if serial else None
@@ -177,7 +178,7 @@ class NrpZ:
             f"SENSe:AVERage:TCONtrol {tcontrol}",
             "SENSe:AVERage:STATe ON",
             f"SENSe:CORRection:OFFSet {offset_dB:g}",
-            f"SENSe:CORRection:OFFSet:STATe ON",
+            "SENSe:CORRection:OFFSet:STATe ON",
             "INITiate:CONTinuous OFF",
             "TRIGger:SOURce IMMediate",
         ):
@@ -205,7 +206,9 @@ class NrpZ:
             elif result.type in (NrpRtype.STATE_CHANGED, NrpRtype.RESULT):
                 # Valid legacy Z and E records can carry 0x09 in this byte.
                 if status.is_fatal or status in (
-                    NrpStatus.OVERRANGE, NrpStatus.OVERLOAD, NrpStatus.RESULT_QUESTIONABLE
+                    NrpStatus.OVERRANGE,
+                    NrpStatus.OVERLOAD,
+                    NrpStatus.RESULT_QUESTIONABLE,
                 ):
                     raise NrpError(f"measurement failed: {status}")
                 if status.is_error and status != NrpStatus.HARDWARE and status != last_error:

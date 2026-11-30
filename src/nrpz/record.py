@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 from typing import Optional, Tuple, Union
 
-from nrpz.enums import NrpDataType, NrpRtype, NrpStatus, NrpTriggerState
-
+from nrpz.enums import NrpRtype, NrpStatus, NrpTriggerState
 
 Number = Union[int, float]
 

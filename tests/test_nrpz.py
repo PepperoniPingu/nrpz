@@ -10,6 +10,8 @@ import pytest
 from usb.core import USBError, USBTimeoutError
 
 from nrpz import PID, VID, NrpError, NrpZ, __version__, dbm, decode_message, main
+from nrpz.codec import decode_record
+from nrpz.enums import NrpRtype, NrpStatus, NrpTriggerState
 
 # Real *IDN? response: four 'T' text records (offset in bytes[4:6]) + 'R' end.
 IDN_RECORDS = [
@@ -81,8 +83,6 @@ def test_numeric_query():
     assert abs(floats[0] - 1e9) < 1.0  # exact float32 for 1e9
 
 
-
-
 def test_data_record_byte1_09_is_not_query_error():
     status, text, floats = decode_message(FREQ_RECORDS_BYTE1_09)
     assert status == 0
@@ -110,8 +110,6 @@ def test_error_status_byte():
     recs = [bytes.fromhex("52890000000000000000000000000000")]
     status, _, _ = decode_message(recs)
     assert status == 0x89
-
-
 
 
 class _FakeDev:
@@ -244,13 +242,8 @@ def test_dbm():
     assert dbm(-1e-9) == float("-inf")  # negative (below zero) -> -inf
 
 
-from nrpz.codec import decode_record
-from nrpz.enums import NrpRtype, NrpStatus, NrpDataType, NrpTriggerState
-
 def test_decode_float_result():
-    rec = decode_record(
-        bytes.fromhex("4509030037bd50350000000000000000")
-    )
+    rec = decode_record(bytes.fromhex("4509030037bd50350000000000000000"))
 
     assert rec.type is NrpRtype.FLOAT_RESULT
     assert rec.status is NrpStatus.HARDWARE
@@ -259,20 +252,21 @@ def test_decode_float_result():
     assert rec.payload.values[0] == pytest.approx(7.776138204462768e-7)
     assert rec.payload.values[1:] == (0.0, 0.0)
 
+
 def test_still_alive_byte1_is_not_status():
-    rec = decode_record(
-        bytes.fromhex("7a8f0300000000000000000000000000")
-    )
+    rec = decode_record(bytes.fromhex("7a8f0300000000000000000000000000"))
 
     assert rec.type is NrpRtype.STILL_ALIVE
     assert rec.status is None
     assert rec.payload.marker == 0x8F
     assert rec.payload.state is NrpTriggerState.MEASURING
 
+
 @pytest.mark.parametrize("size", [0, 15, 17])
 def test_record_requires_exactly_16_bytes(size):
     with pytest.raises(ValueError):
         decode_record(bytes(size))
+
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__]))

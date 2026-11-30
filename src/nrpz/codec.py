@@ -22,83 +22,46 @@ def decode_record(record: bytes) -> NrpRecord:
     "Decode one native 16-byte NRP-Z sensor record."
 
     if not isinstance(record, (bytes, bytearray, memoryview)):
-        raise TypeError(
-            f"record must be a bytes-like object, got "
-            f"{type(record).__name__}"
-        )
+        raise TypeError(f"record must be a bytes-like object, got {type(record).__name__}")
 
     if len(record) != RECORD_SIZE:
-        raise ValueError(
-            f"NRP record must be exactly {RECORD_SIZE} bytes, "
-            f"got {len(record)}"
-        )
+        raise ValueError(f"NRP record must be exactly {RECORD_SIZE} bytes, got {len(record)}")
 
     record = bytes(record)
     rtype = NrpRtype(record[0])
-    status = (
-        None
-        if rtype == NrpRtype.STILL_ALIVE
-        else NrpStatus(record[1])
-    )
-    group = (
-        None
-        if rtype in (NrpRtype.STILL_ALIVE, NrpRtype.STATE_CHANGED)
-        else record[2]
-    )
-    parameter = (
-        None
-        if rtype in (NrpRtype.STILL_ALIVE, NrpRtype.STATE_CHANGED)
-        else record[3]
-    )
+    status = None if rtype == NrpRtype.STILL_ALIVE else NrpStatus(record[1])
+    group = None if rtype in (NrpRtype.STILL_ALIVE, NrpRtype.STATE_CHANGED) else record[2]
+    parameter = None if rtype in (NrpRtype.STILL_ALIVE, NrpRtype.STATE_CHANGED) else record[3]
 
+    payload = None
 
-    payload=None
-
-    if rtype in (NrpRtype.FLOAT_PARAM,NrpRtype.FLOAT_RESULT):
-        payload = NrpValues(
-            values=struct.unpack_from("<fff", record, 4)
-        )
+    if rtype in (NrpRtype.FLOAT_PARAM, NrpRtype.FLOAT_RESULT):
+        payload = NrpValues(values=struct.unpack_from("<fff", record, 4))
     elif rtype == NrpRtype.BITFIELD_PARAM:
         # The R&S API exposes these as long *, but semantically they are
         # bitfields.
-        payload=NrpValues(
-            values=struct.unpack_from("<III", record, 4)
-        )
+        payload = NrpValues(values=struct.unpack_from("<III", record, 4))
     elif rtype == NrpRtype.LONG_PARAM:
         # Windows NrpControl2 uses 32-bit signed long values.
-        payload=NrpValues(
-            values=struct.unpack_from("<iii", record, 4)
-        )
+        payload = NrpValues(values=struct.unpack_from("<iii", record, 4))
     elif rtype == NrpRtype.TEXT:
         payload = NrpText(
-            text_offset=struct.unpack_from("<H", record, 4)[0],
-            text_fragment=record[6:16]
+            text_offset=struct.unpack_from("<H", record, 4)[0], text_fragment=record[6:16]
         )
     elif rtype == NrpRtype.COMMAND_ACCEPTED:
-        payload = NrpCommand(
-            group_param=struct.unpack_from("<H", record, 2)[0]
-        )
+        payload = NrpCommand(group_param=struct.unpack_from("<H", record, 2)[0])
     elif rtype == NrpRtype.STATE_CHANGED:
         payload = NrpState(
             state=NrpTriggerState(record[2]),
         )
     elif rtype == NrpRtype.STILL_ALIVE:
-        payload = NrpStillAlive(
-            marker=record[1],
-            state=NrpTriggerState(record[2])
-        )
+        payload = NrpStillAlive(marker=record[1], state=NrpTriggerState(record[2]))
     else:
         # TODO: A/B/F/P/U/V/W recs
         pass
 
-
     return NrpRecord(
-        type=rtype,
-        status=status,
-        group=group,
-        parameter=parameter,
-        payload=payload,
-        raw=record
+        type=rtype, status=status, group=group, parameter=parameter, payload=payload, raw=record
     )
 
 
@@ -114,7 +77,6 @@ def decode_message(records: List[bytes]):
     floats_out = []
 
     for record in records:
-
         record = decode_record(record)
 
         if record.type == NrpRtype.END:

@@ -30,6 +30,7 @@ class NrpAbsEnum(IntEnum):
 
 
 class NrpRtype(NrpAbsEnum):
+    # fmt: off
     TEXT              = ord("T"), "T"
     FLOAT_PARAM       = ord("L"), "L"
     BITFIELD_PARAM    = ord("M"), "M"
@@ -40,13 +41,13 @@ class NrpRtype(NrpAbsEnum):
     STILL_ALIVE       = ord("z"), "z"
 
     # Existing compatibility aliases (debt)
-    PARAM = FLOAT_PARAM
-    INT = LONG_PARAM
-    RESULT = FLOAT_RESULT
-    END = COMMAND_ACCEPTED
-    KEEPALIVE = STILL_ALIVE
-    MISC = BITFIELD_PARAM
-
+    PARAM       = FLOAT_PARAM
+    INT         = LONG_PARAM
+    RESULT      = FLOAT_RESULT
+    END         = COMMAND_ACCEPTED
+    KEEPALIVE   = STILL_ALIVE
+    MISC        = BITFIELD_PARAM
+    # fmt: on
 
 
 class NrpStatus(NrpAbsEnum):
@@ -55,6 +56,7 @@ class NrpStatus(NrpAbsEnum):
     Source: NrpControl2.h (Declarations for the NRP Control Library)
     """
 
+    # fmt: off
     SUCCESS             = 0x00
     CALDATA_FORMAT      = 0x01
     OVERRANGE           = 0x02, "A/D limit reached, result may be wrong"
@@ -86,7 +88,7 @@ class NrpStatus(NrpAbsEnum):
     OUTBUFFERFULL       = 0x8a
     FLASHPROG           = 0x8b
     CALDATANOTPRESENT   = 0x8c
-
+    # fmt: on
 
     @property
     def is_error(self) -> bool:
@@ -95,7 +97,6 @@ class NrpStatus(NrpAbsEnum):
     @property
     def is_fatal(self) -> bool:
         return bool(NrpStatus.GENERIC.value & self.value)
-
 
 
 class NrpDataType(NrpAbsEnum):
@@ -119,4 +120,3 @@ class NrpTriggerState(NrpAbsEnum):
     RESERVED = 1
     WAIT_FOR_TRIGGER = 2
     MEASURING = 3
-

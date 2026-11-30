@@ -33,10 +33,10 @@ decoded.
 
 from importlib.metadata import PackageNotFoundError, version
 
+from nrpz.codec import decode_message, decode_record
 from nrpz.enums import NrpRtype
 from nrpz.nrpz import PID, VID, NrpError, NrpZ
-from nrpz.codec import decode_message, decode_record
-from nrpz.util import humanize, dbm
+from nrpz.util import dbm, humanize
 
 try:
     __version__ = version("nrpz")
@@ -44,8 +44,16 @@ except PackageNotFoundError:
     __version__ = "unknown"
 
 __all__ = [
-    "NrpZ", "NrpError", "NrpRtype", "decode_message", "decode_record",
-    "dbm", "humanize", "VID", "PID", "main",
+    "NrpZ",
+    "NrpError",
+    "NrpRtype",
+    "decode_message",
+    "decode_record",
+    "dbm",
+    "humanize",
+    "VID",
+    "PID",
+    "main",
 ]
 
 
@@ -53,4 +61,3 @@ def main(argv=None):
     from nrpz.__main__ import main as cli_main
 
     return cli_main(argv)
-

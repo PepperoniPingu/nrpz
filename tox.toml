@@ -1,8 +1,9 @@
 requires = ["tox>=4.61,<5"]
 
 env_list = [
+    "lint",
     "py312",
-    # "py314",
+    "py314",
 ]
 
 skip_missing_interpreters = true
@@ -21,4 +22,13 @@ commands = [
         "import nrpz, pathlib; print('nrpz:', pathlib.Path(nrpz.__file__).resolve())",
     ],
     ["python", "-m", "pytest", "-v", "tests"],
+]
+
+[env.lint]
+description = "Run Ruff lint checks"
+package = "skip"
+deps = ["ruff==0.16.3"]
+commands = [
+    ["ruff", "check", "."],
+    ["ruff", "format", "--check", "."],
 ]

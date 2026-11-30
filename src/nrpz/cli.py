@@ -1,15 +1,13 @@
 import argparse
-from collections import deque
-from math import isfinite
 import sys
 import time
+from collections import deque
+from math import isfinite
 from typing import Callable, TextIO
-
 
 from nrpz import __version__
 from nrpz.nrpz import NrpError, NrpZ
 from nrpz.util import dbm, humanize
-
 
 MONITOR_WINDOW = 20
 MEASURE_MSG_TEMPLATE = "{value: 8.3f} {prefix:1}W    {dbm: 7.2f} dBm"
@@ -36,6 +34,7 @@ examples:
   nrpz 'SENS:FREQ?'
 """
 
+
 def build_argument_parser():
     parser = argparse.ArgumentParser(
         prog="nrpz",
@@ -48,22 +47,31 @@ def build_argument_parser():
     commands.add_parser("idn", aliases=["id"], help="print sensor identity (*IDN?)")
     commands.add_parser("test", aliases=["selftest"], help="run the sensor self-test")
 
-    power = commands.add_parser(
-        "power", aliases=["meas", "measure"], help="measure average power"
-    )
+    power = commands.add_parser("power", aliases=["meas", "measure"], help="measure average power")
     power.add_argument("freq_hz", type=float, nargs="?", default=1e9, help="frequency in Hz")
     power.add_argument("--offset", "-o", type=float, default=0, help="external offset in dB")
     power.add_argument("--zero", action="store_true", help="run zero calibration first")
 
     monitor = commands.add_parser("monitor", help="continuously monitor average power")
     monitor.add_argument("freq_hz", type=float, nargs="?", default=1e9, help="frequency in Hz")
-    monitor.add_argument("--rate", "-r", type=float, default=1.0, metavar="HZ",
-                         help="monitoring updates per second (default: 1)")
-    monitor.add_argument("--window", "-w", type=int, default=1, metavar="N",
-                         help="smooth over the last N readings (default: 1)")
+    monitor.add_argument(
+        "--rate",
+        "-r",
+        type=float,
+        default=1.0,
+        metavar="HZ",
+        help="monitoring updates per second (default: 1)",
+    )
+    monitor.add_argument(
+        "--window",
+        "-w",
+        type=int,
+        default=1,
+        metavar="N",
+        help="smooth over the last N readings (default: 1)",
+    )
     monitor.add_argument("--offset", "-o", type=float, default=0, help="external offset in dB")
     monitor.add_argument("--zero", action="store_true", help="run zero calibration first")
-
 
     raw = commands.add_parser("raw", help=argparse.SUPPRESS)
     raw.add_argument("scpi", nargs="+", metavar="SCPI")
@@ -81,7 +89,7 @@ class CliExec:
         self.args = args
 
         def sink(*args, **kwargs):
-            kwargs.setdefault('file', file)
+            kwargs.setdefault("file", file)
             print(*args, **kwargs)
 
         self.sink = sink
@@ -96,7 +104,6 @@ class CliExec:
             self.command = self.monitor
         else:  # raw SCPI passthrough
             self.command = self.scpi_passthrough
-
 
     def run(self):
         self.command()
